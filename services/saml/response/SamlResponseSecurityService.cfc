@@ -54,8 +54,8 @@ component {
 		var expires = _resolveAssertionExpiry( arguments.notOnOrAfter );
 
 		dao.deleteData(
-			  filter       = "expires < :now"
-			, filterParams = { now=Now() }
+			  filter       = "expires < :expires"
+			, filterParams = { expires=Now() }
 		);
 
 		if ( dao.dataExists( filter={ assertion_id=arguments.assertionId } ) ) {
