@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.11
+
+Session requirement of IdP login flow breaks with lax cookies, use alternative approach
+
 ## v5.0.10
 
 Fix bad filter in security service
