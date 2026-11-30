@@ -11,7 +11,9 @@ component extends="AbstractSamlObject" {
 			, notBefore         = getNotBefore()
 			, notAfter          = getNotAfter()
 			, audience          = getAudience()
+			, assertionId       = getAssertionId()
 			, assertionIsSigned = getAssertionIsSigned()
+			, inResponseTo      = getInResponseTo()
 		};
 
 		if ( memento.type == "authnRequest" ) {
@@ -50,7 +52,7 @@ component extends="AbstractSamlObject" {
 
 	public string function getNameId() {
 		var rootEl = getRootNode();
-        return rootEl.Assertion.Subject.NameID.xmlText ?: "";
+		return rootEl.Assertion.Subject.NameID.xmlText ?: "";
 	}
 
 	public date function getNotBefore() {
@@ -114,6 +116,18 @@ component extends="AbstractSamlObject" {
 		var rootEl = getRootNode();
 
 		return Len( rootEl.Assertion.Signature.SignatureValue.xmlText ?: "" ) > 0
+	}
+
+	public string function getAssertionId() {
+		var rootEl = getRootNode();
+
+		return rootEl.Assertion.xmlAttributes.ID ?: "";
+	}
+
+	public string function getInResponseTo() {
+		var rootEl = getRootNode();
+
+		return rootEl.xmlAttributes.InResponseTo ?: "";
 	}
 
 // AUTHENTICATION REQUEST METHODS
