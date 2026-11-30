@@ -11,6 +11,7 @@ component extends="AbstractSamlObject" {
 			, notBefore         = getNotBefore()
 			, notAfter          = getNotAfter()
 			, audience          = getAudience()
+			, assertionId       = getAssertionId()
 			, assertionIsSigned = getAssertionIsSigned()
 			, inResponseTo      = getInResponseTo()
 		};
@@ -115,6 +116,12 @@ component extends="AbstractSamlObject" {
 		var rootEl = getRootNode();
 
 		return Len( rootEl.Assertion.Signature.SignatureValue.xmlText ?: "" ) > 0
+	}
+
+	public string function getAssertionId() {
+		var rootEl = getRootNode();
+
+		return rootEl.Assertion.xmlAttributes.ID ?: "";
 	}
 
 	public string function getInResponseTo() {

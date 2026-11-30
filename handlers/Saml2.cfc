@@ -8,6 +8,7 @@ component {
 	property name="samlSsoWorkflowService"       inject="samlSsoWorkflowService";
 	property name="samlEntityPool"               inject="samlEntityPool";
 	property name="samlIdentityProviderService"  inject="samlIdentityProviderService";
+	property name="samlResponseSecurityService"  inject="samlResponseSecurityService";
 	property name="authCheckHandler"             inject="coldbox:setting:saml2.authCheckHandler";
 	property name="samlSessionService"           inject="samlSessionService";
 
@@ -219,8 +220,9 @@ component {
 			event.notFound();
 		}
 
-		var spIssuer = getSystemSetting( "saml2Provider", "sso_endpoint_root", event.getSiteUrl() );
-		var spName   = getSystemSetting( "saml2Provider", "organisation_short_name" );
+		var spIssuer  = getSystemSetting( "saml2Provider", "sso_endpoint_root", event.getSiteUrl() );
+		var spName    = getSystemSetting( "saml2Provider", "organisation_short_name" );
+		var requestId = samlRequestBuilder.createSamlId();
 
 		if ( Len( Trim( idp.entityIdSuffix ?: "" ) ) ) {
 			spIssuer &= idp.entityIdSuffix;
@@ -234,7 +236,10 @@ component {
 			, signWithCertificate = ( idp.certificate ?: "" )
 			, acClassRef          = idp.acClassRef
 			, acClassComparison   = idp.acClassComparison
+			, requestId           = requestId
 		);
+
+		samlResponseSecurityService.storeAuthnRequestId( requestId );
 
 		return renderView( view="/saml2/ssoRequestForm", args={
 			  samlRequest      = samlRequest
