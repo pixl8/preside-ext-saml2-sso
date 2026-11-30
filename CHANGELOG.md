@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.0.8
+
+IdP Authn Response hardening
+
 ## v5.0.7
 
 * [SAML-37](https://projects.pixl8.london/browse/SAML-37) - M1 SAML relay state is rendered unescaped
