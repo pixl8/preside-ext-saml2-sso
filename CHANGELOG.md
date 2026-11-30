@@ -1,5 +1,9 @@
 # Changelog
 
+## v4.1.13
+
+Session requirement of IdP login flow breaks with lax cookies, use alternative approach
+
 ## v4.1.12
 
 IdP Authn Response hardening
