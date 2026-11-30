@@ -69,6 +69,13 @@ component extends="testbox.system.BaseSpec" {
 			} );
 		} );
 
+		describe( "getAssertionId()", function(){
+			it( "should return the assertion id of the response object", function(){
+				var rp = _getResponse( FileRead( "/tests/resources/response/response.xml" ) );
+				expect( rp.getAssertionId() ).toBe( "id177438515924316141520665692" );
+			} );
+		} );
+
 		describe( "getAttributes()", function(){
 			it( "should return a structure with key 'Groups'", function(){
 				var rp = _getResponse( FileRead( "/tests/resources/response/response.xml" ) );

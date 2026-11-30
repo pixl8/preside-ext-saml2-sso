@@ -25,11 +25,13 @@ component {
 		, required string publicSigningCert
 		,          string acClassRef        = "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport"
 		,          string acClassComparison = "exact" // backward compat
+		,          string requestId         = ""
 	) {
-		var nowish  = getInstant();
-		var xml  = _getXmlHeader();
+		var nowish    = getInstant();
+		var authnId   = Len( Trim( arguments.requestId ) ) ? arguments.requestId : createSamlId();
+		var xml       = _getXmlHeader();
 		    xml &= '<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" Version="2.0" ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" ';
-		    xml &= 'ID="#_createSamlId()#" ';
+		    xml &= 'ID="#authnId#" ';
 		    xml &= 'ProviderName="#XmlFormat( arguments.spName )#" ';
 		    xml &= 'IssueInstant="#_dateTimeFormat( nowish )#" ';
 		    xml &= 'Destination="#XmlFormat( arguments.ssoLocation )#" ';
@@ -44,6 +46,10 @@ component {
 		xml = _getXmlSigner().sign( xml, arguments.privateSigningKey, arguments.publicSigningCert );
 
 		return xml;
+	}
+
+	public string function createSamlId() {
+		return 'a' & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" ); // IDs must start with a letter
 	}
 
 	public string function buildLogoutRequest(
@@ -88,10 +94,6 @@ component {
 	private string function _dateTimeFormat( required string datetime ) {
 		var utc = DateConvert( "local2Utc", arguments.dateTime );
 		return DateFormat( utc, "yyyy-mm-dd" ) & "T" & TimeFormat( utc, "HH:mm:ss" ) & "Z";
-	}
-
-	private string function _createSamlId() {
-		return 'a' & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" ); // IDs must start with a letter
 	}
 
 // GETTERS AND SETTERS

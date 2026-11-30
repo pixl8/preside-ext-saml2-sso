@@ -4,6 +4,78 @@ component extends="testbox.system.BaseSpec" {
 	variables.rsaSha1   = "http://www.w3.org/2000/09/xmldsig##rsa-sha1";
 
 	function run() {
+		describe( "validateSignatures()", function(){
+			it( "should return false when no signing certificate is provided", function(){
+				var utils = _getMockedUtils();
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = ""
+				) ).toBeFalse();
+			} );
+
+			it( "should return false when the response and assertions have no signatures", function(){
+				var utils = _getMockedUtils();
+				utils.$( "xmlToOpenSamlObject", _getResponseStub( responseSigned=false, assertionSigned=false ) );
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = "CERT"
+				) ).toBeFalse();
+			} );
+
+			it( "should return true when all present signatures validate", function(){
+				var utils = _getMockedUtils();
+				utils.$( "xmlToOpenSamlObject", _getResponseStub( responseSigned=true, assertionSigned=true ) );
+				utils.$( "validateSignature", true );
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = "CERT"
+				) ).toBeTrue();
+			} );
+
+			it( "should return false when any present signature fails validation", function(){
+				var utils = _getMockedUtils();
+				utils.$( "xmlToOpenSamlObject", _getResponseStub( responseSigned=true, assertionSigned=true ) );
+				utils.$( "validateSignature" ).$results( true, false );
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = "CERT"
+				) ).toBeFalse();
+			} );
+
+			it( "should return false when an unsigned assertion is present and the response is not signed", function(){
+				var utils = _getMockedUtils();
+				utils.$( "xmlToOpenSamlObject", _getResponseStub(
+					  responseSigned         = false
+					, assertionSigned        = true
+					, extraUnsignedAssertion = true
+				) );
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = "CERT"
+				) ).toBeFalse();
+			} );
+
+			it( "should allow an unsigned assertion when the response itself is signed and valid", function(){
+				var utils = _getMockedUtils();
+				utils.$( "xmlToOpenSamlObject", _getResponseStub(
+					  responseSigned         = true
+					, assertionSigned        = false
+					, extraUnsignedAssertion = false
+				) );
+				utils.$( "validateSignature", true );
+
+				expect( utils.validateSignatures(
+					  samlResponse = "<saml/>"
+					, signingCert  = "CERT"
+				) ).toBeTrue();
+			} );
+		} );
+
 		describe( "validateRedirectBindingSignature()", function(){
 			it( "should return true when the signature was produced over the signed content with the private key of the given cert (RSA-SHA256)", function(){
 				var utils   = _getUtils();
@@ -206,6 +278,45 @@ component extends="testbox.system.BaseSpec" {
 		return new samlIdProvider.saml.signing.OpenSamlUtils();
 	}
 
+	private any function _getMockedUtils() {
+		var utils = getMockBox().createMock( object=new samlIdProvider.saml.signing.OpenSamlUtils() );
+		utils.$( "_getCredentialFromCert", { mocked=true } );
+
+		return utils;
+	}
+
+	private any function _getResponseStub(
+		  boolean responseSigned         = false
+		, boolean assertionSigned        = false
+		, boolean extraUnsignedAssertion = false
+	) {
+		var assertions = [];
+		var assertion  = getMockBox().createStub();
+
+		if ( arguments.assertionSigned ) {
+			assertion.$( "getSignature", { signature=true } );
+		} else {
+			assertion.$( "getSignature" ).$results( JavaCast( "null", 0 ) );
+		}
+		assertions.append( assertion );
+
+		if ( arguments.extraUnsignedAssertion ) {
+			var unsignedAssertion = getMockBox().createStub();
+			unsignedAssertion.$( "getSignature" ).$results( JavaCast( "null", 0 ) );
+			assertions.prepend( unsignedAssertion );
+		}
+
+		var responseObj = getMockBox().createStub();
+		if ( arguments.responseSigned ) {
+			responseObj.$( "getSignature", { signature=true } );
+		} else {
+			responseObj.$( "getSignature" ).$results( JavaCast( "null", 0 ) );
+		}
+		responseObj.$( "getAssertions", assertions );
+
+		return responseObj;
+	}
+
 	private any function _getTestPrivateKey() {
 		return new samlIdProvider.saml.signing.RsaKeyReader().read( _getTestPrivateKeyPem() );
 	}
@@ -265,4 +376,5 @@ component extends="testbox.system.BaseSpec" {
 	private string function _getTestCertPem() {
 		return '-----BEGIN CERTIFICATE----- MIICvTCCAaWgAwIBAgIEEPO/jDANBgkqhkiG9w0BAQsFADAPMQ0wCwYDVQQDEwR0 ZXN0MB4XDTI0MDMwNTE1MzMyNloXDTQ0MDIyOTE1MzMyNlowDzENMAsGA1UEAxME dGVzdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANTeIG4ciegrzPrg MSnPp64w+nM1kpzTZC078ACMHxDyeWtZ1ngczpSUtiy1ya6QQ/Q+Snmlyf11iB3N 6bB8hAO3dAaAaSnF9qCZs9N5mbyXOSfOHPeV13bWgFXm+JBQga51jZnaSfSYfqR7 qSAE4zHwBF6e1M4HhJlsjCdynm/nL+Y79KLS8loSOe8JSEua5+BkYHJeDzBD3KS9 uzDFWkdHh8ObvKLHsP6+XcXLcDAwTiu/KRw0FtBGu1F+6hZ14fcuST/kOsI2urdQ zrvPAmvJt3gPQV+5GIOusFrBG0cRbAnYtzNwxgsXlSkJGChA8Y/fQFbTg8YZd54w vAaT4zkCAwEAAaMhMB8wHQYDVR0OBBYEFJotgSMDJutN0LikqIAk9tdFfF0SMA0G CSqGSIb3DQEBCwUAA4IBAQB44ZYjYgnFwOiQxEy6jQQQvXp7GXcutFGS7XQlVomB kA3h6vKkua0cxg9SlvYXG2CfqmiRNuTKsDvzx0i+EHf927r4Hl6qEJIZ7KploM7V xEe8kpjlNUnNC2dGzpDsan882xe9ikxaKNa+A+asfLQTDPXp5F+hC8CfhlKEPhe7 fXi8oRgDWhJ8qcw92WKV9No3bKMxYEGTKO/bbkgWgOo+Zru1TLPpnc6a7LbCgDVc Tv1xHwRAuTbXWEzSQVfrhRJem8tl4wimcELWzBWN0mAzEspPEryE+hir8/+iLYbk zmZZj7DSwD7o4N3M2QG1kfbp0uL7NRwKY8NYCeELjXRx -----END CERTIFICATE-----';
 	}
+
 }
