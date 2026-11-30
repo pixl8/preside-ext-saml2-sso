@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.1.17
+
+Do not use cachebox for assertion replay detection
+
 ## v5.1.16
 
 IdP Authn Response hardening
