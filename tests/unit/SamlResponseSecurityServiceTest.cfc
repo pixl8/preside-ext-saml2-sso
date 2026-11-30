@@ -39,8 +39,8 @@ component extends="testbox.system.BaseSpec" {
 
 		describe( "registerAssertion()", function(){
 			it( "should accept an assertion id the first time and reject a replay", function(){
-				var svc         = _getService();
-				var assertionId = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
+				var svc          = _getService();
+				var assertionId  = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
 				var notOnOrAfter = DateAdd( "n", 10, Now() );
 
 				expect( svc.registerAssertion( assertionId=assertionId, notOnOrAfter=notOnOrAfter ) ).toBeTrue();
@@ -52,44 +52,46 @@ component extends="testbox.system.BaseSpec" {
 
 				expect( svc.registerAssertion( assertionId="", notOnOrAfter=DateAdd( "n", 10, Now() ) ) ).toBeFalse();
 			} );
+
+			it( "should return false when insert fails due to a duplicate key race", function(){
+				var dao = _getFakeUsedAssertionDao();
+				dao.insertData = function() {
+					throw( type="database", message="Duplicate entry" );
+				};
+
+				var svc = _getService( usedAssertionDao=dao );
+
+				expect( svc.registerAssertion(
+					  assertionId  = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" )
+					, notOnOrAfter = DateAdd( "n", 10, Now() )
+				) ).toBeFalse();
+			} );
 		} );
 	}
 
-	private any function _getService( any sessionStorage=_getFakeSessionStorage() ) {
+	private any function _getService(
+		  any sessionStorage   = _getFakeSessionStorage()
+		, any usedAssertionDao = _getFakeUsedAssertionDao()
+	) {
 		return new samlIdProvider.SamlResponseSecurityService(
-			  cachebox       = _getFakeCachebox()
-			, sessionStorage = arguments.sessionStorage
+			  usedAssertionDao = arguments.usedAssertionDao
+			, sessionStorage   = arguments.sessionStorage
 		);
 	}
 
-	private any function _getFakeCachebox() {
-		var cache = _getFakeCache();
+	private any function _getFakeUsedAssertionDao() {
+		var ids = {};
 
 		return {
-			  cacheExists = function( required string name ) {
-				return true;
+			  deleteData = function() {
+				return 0;
 			  }
-			, getCache = function( required string name ) {
-				return cache;
+			, dataExists = function( required struct filter ) {
+				return StructKeyExists( ids, arguments.filter.assertion_id ?: "" );
 			  }
-			, addCache = function( required any cache ) {
-				return arguments.cache;
-			  }
-		};
-	}
-
-	private any function _getFakeCache() {
-		var data = {};
-
-		return {
-			  get = function( required string key ) {
-				if ( StructKeyExists( data, arguments.key ) ) {
-					return data[ arguments.key ];
-				}
-				return JavaCast( "null", 0 );
-			  }
-			, set = function( required string key, required any value, numeric timeout=20 ) {
-				data[ arguments.key ] = arguments.value;
+			, insertData = function( required struct data ) {
+				ids[ arguments.data.assertion_id ] = arguments.data.expires ?: true;
+				return CreateUUId();
 			  }
 		};
 	}
