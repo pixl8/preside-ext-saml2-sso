@@ -1,5 +1,13 @@
 # Changelog
 
+## v6.0.29
+
+Session requirement of IdP login flow breaks with lax cookies, use alternative approach
+
+## v6.0.28
+
+Fix bad filter in security service
+
 ## v6.0.27
 
 Do not use cachebox for assertion replay detection
