@@ -11,5 +11,8 @@
     "JVM":{
         "heapSize":"1024",
         "minHeapSize":"512"
+    },
+    "app":{
+        "cfengine":"lucee@5.4.8+2"
     }
 }
