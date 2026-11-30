@@ -1,18 +1,19 @@
 component {
 
-	property name="samlRequestParser"            inject="samlRequestParser";
-	property name="samlResponseParser"           inject="samlResponseParser";
-	property name="samlAttributesService"        inject="samlAttributesService";
-	property name="samlResponseBuilder"          inject="samlResponseBuilder";
-	property name="samlRequestBuilder"           inject="samlRequestBuilder";
-	property name="samlSsoWorkflowService"       inject="samlSsoWorkflowService";
-	property name="samlEntityPool"               inject="samlEntityPool";
-	property name="samlIdentityProviderService"  inject="samlIdentityProviderService";
-	property name="authCheckHandler"             inject="coldbox:setting:saml2.authCheckHandler";
-	property name="samlSessionService"           inject="samlSessionService";
-	property name="samlMetadataGenerator"        inject="samlProviderMetadataGenerator";
-	property name="rulesEngineWebRequestService" inject="rulesEngineWebRequestService";
-	property name="debugger"                     inject="saml2DebuggingService";
+	property name="samlRequestParser"              inject="samlRequestParser";
+	property name="samlResponseParser"             inject="samlResponseParser";
+	property name="samlAttributesService"          inject="samlAttributesService";
+	property name="samlResponseBuilder"            inject="samlResponseBuilder";
+	property name="samlRequestBuilder"             inject="samlRequestBuilder";
+	property name="samlSsoWorkflowService"         inject="samlSsoWorkflowService";
+	property name="samlEntityPool"                 inject="samlEntityPool";
+	property name="samlIdentityProviderService"    inject="samlIdentityProviderService";
+	property name="samlResponseSecurityService"    inject="samlResponseSecurityService";
+	property name="authCheckHandler"               inject="coldbox:setting:saml2.authCheckHandler";
+	property name="samlSessionService"             inject="samlSessionService";
+	property name="samlMetadataGenerator"          inject="samlProviderMetadataGenerator";
+	property name="rulesEngineWebRequestService"   inject="rulesEngineWebRequestService";
+	property name="debugger"                       inject="saml2DebuggingService";
 
 	public string function sso( event, rc, prc ) {
 		var debugInfo         = { success=true, requesttype="authnrequest" };
@@ -240,7 +241,8 @@ component {
 		}
 
 		var metaSettings = samlMetadataGenerator.getIdpSpMetadataSettings( providerSlug );
-		var samlRequest = samlRequestBuilder.buildAuthenticationRequest(
+		var requestId    = samlRequestBuilder.createSamlId();
+		var samlRequest  = samlRequestBuilder.buildAuthenticationRequest(
 			  responseHandlerUrl  = metaSettings.assertionConsumerLocation
 			, spIssuer            = metaSettings.entityId
 			, spName              = metaSettings.orgShortName
@@ -250,7 +252,10 @@ component {
 			, publicSigningCert   = idp.public_cert
 			, acClassRef          = idp.acClassRef
 			, acClassComparison   = idp.acClassComparison
+			, requestId           = requestId
 		);
+
+		samlResponseSecurityService.storeAuthnRequestId( requestId );
 
 		debugInfo.samlXml = samlRequest;
 		debugInfo.idp     = idp.id;

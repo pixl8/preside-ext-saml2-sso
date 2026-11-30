@@ -9,6 +9,7 @@ component {
 	 * @httpRedirectResponseBindingParser.inject httpRedirectResponseBindingParser
 	 * @samlEntityPool.inject                    samlEntityPool
 	 * @openSamlUtils.inject                     openSamlUtils
+	 * @samlResponseSecurityService.inject       samlResponseSecurityService
 	 *
 	 */
 	public any function init(
@@ -16,11 +17,13 @@ component {
 		, required any httpRedirectResponseBindingParser
 		, required any samlEntityPool
 		, required any openSamlUtils
+		, required any samlResponseSecurityService
 	) {
 		_setHttpPostResponseBindingParser( arguments.httpPostResponseBindingParser );
 		_setHttpRedirectResponseBindingParser( arguments.httpRedirectResponseBindingParser );
 		_setSamlEntityPool( arguments.samlEntityPool );
 		_setOpenSamlUtils( arguments.openSamlUtils );
+		_setSamlResponseSecurityService( arguments.samlResponseSecurityService );
 
 		return this;
 	}
@@ -53,14 +56,7 @@ component {
 				}
 
 				if ( arguments.issuerType == "idp" ) {
-					var sigValid = _getOpenSamlUtils().validateSignatures(
-						  samlResponse = parsedResponse.samlXml
-						, signingCert  = parsedResponse.issuerEntity.idpRecord.signing_certificate ?: ""
-					);
-
-					if ( !sigValid ) {
-						parsedResponse.error = "invalidsignature";
-					}
+					_validateConsumerResponse( parsedResponse );
 				}
 			} catch ( entitypool.missingentity e ) {
 				parsedResponse.issuerEntity = {};
@@ -69,10 +65,37 @@ component {
 		} else {
 			parsedResponse.issuerEntity = {};
 		}
+
 		return parsedResponse;
 	}
 
 // PRIVATE HELPERS
+	private void function _validateConsumerResponse( required struct parsedResponse ) {
+		var sigValid = _getOpenSamlUtils().validateSignatures(
+			  samlResponse = arguments.parsedResponse.samlXml
+			, signingCert  = arguments.parsedResponse.issuerEntity.idpRecord.signing_certificate ?: ""
+		);
+
+		if ( !sigValid ) {
+			arguments.parsedResponse.error = "invalidsignature";
+			return;
+		}
+
+		var inResponseTo = arguments.parsedResponse.samlResponse.inResponseTo ?: "";
+		if ( Len( Trim( inResponseTo ) ) && !_getSamlResponseSecurityService().consumeAuthnRequestId( inResponseTo ) ) {
+			arguments.parsedResponse.error = "invalidinresponseto";
+			return;
+		}
+
+		var assertionId = arguments.parsedResponse.samlResponse.assertionId ?: "";
+		if ( !_getSamlResponseSecurityService().registerAssertion(
+			  assertionId  = assertionId
+			, notOnOrAfter = arguments.parsedResponse.samlResponse.notAfter ?: ""
+		) ) {
+			arguments.parsedResponse.error = Len( Trim( assertionId ) ) ? "assertionreplay" : "missingassertionid";
+		}
+	}
+
 	private boolean function _isPostRequest() {
 		var req = getHTTPRequestData( false );
 
@@ -107,4 +130,12 @@ component {
 	private void function _setOpenSamlUtils( required any openSamlUtils ) {
 		_openSamlUtils = arguments.openSamlUtils;
 	}
+
+	private any function _getSamlResponseSecurityService() {
+		return _samlResponseSecurityService;
+	}
+	private void function _setSamlResponseSecurityService( required any samlResponseSecurityService ) {
+		_samlResponseSecurityService = arguments.samlResponseSecurityService;
+	}
+
 }

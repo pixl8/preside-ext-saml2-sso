@@ -1,0 +1,14 @@
+{
+    "app":{
+        "cfengine":"lucee@5.4.8+2"
+    },
+    "name":"samltests-rptestbed",
+    "openbrowser":false,
+    "trayEnable":false,
+    "web":{
+        "http":{
+            "port":4665
+        },
+        "webroot":"/"
+    }
+}

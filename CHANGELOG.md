@@ -1,5 +1,9 @@
 # Changelog
 
+## v6.0.25
+
+* Harden IDP authn response handling
+
 ## v6.0.24
 
 * Build fixes

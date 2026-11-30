@@ -61,7 +61,7 @@ component {
 		settings.enum.saml2CertEditMethod = [ "auto", "manual" ];
 		settings.enum.saml2DebugOptions = [ "off", "erroronly", "all" ];
 		settings.enum.saml2RequestType = [ "authnrequest", "authnresponse", "spsso", "initiateslorequest", "sloresponse", "slorequest" ];
-		settings.enum.saml2FailureReason = [ "noxml", "entitynotfound", "norequesttype", "error", "wrongreqtype", "wrongspssotype", "noresponsetype", "invalidsignature", "timeout" ];
+		settings.enum.saml2FailureReason = [ "noxml", "entitynotfound", "norequesttype", "error", "wrongreqtype", "wrongspssotype", "noresponsetype", "invalidsignature", "timeout", "invalidinresponseto", "assertionreplay", "missingassertionid" ];
 	}
 
 	private void function _configureAdmin( settings ) {
