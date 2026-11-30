@@ -102,27 +102,37 @@ component {
 	}
 
 	public boolean function validateSignatures( required string samlResponse, required string signingCert ) {
+		if ( !Len( arguments.signingCert ) ) {
+			return false;
+		}
+
 		var samlResponseObj = xmlToOpenSamlObject( samlResponse );
 		var signatures      = [];
 		var responseSig     = samlResponseObj.getSignature();
 		var assertions      = samlResponseObj.getAssertions();
+		var responseSigned  = !IsNull( responseSig );
 
-		if ( !IsNull( responseSig ) ) {
+		if ( responseSigned ) {
 			signatures.append( responseSig );
 		}
+
 		for( var assertion in assertions ) {
-			assertionSig = assertion.getSignature();
+			var assertionSig = assertion.getSignature();
 			if ( !IsNull( assertionSig ) ) {
 				signatures.append( assertionSig );
+			} else if ( !responseSigned ) {
+				return false;
 			}
 		}
 
-		if ( signatures.len() ) {
-			var credential = _getCredentialFromCert( arguments.signingCert );
-			for( var signature in signatures ) {
-				if ( !validateSignature( signature=signature, credential=credential ) ) {
-					return false;
-				}
+		if ( !ArrayLen( signatures ) ) {
+			return false;
+		}
+
+		var credential = _getCredentialFromCert( arguments.signingCert );
+		for( var signature in signatures ) {
+			if ( !validateSignature( signature=signature, credential=credential ) ) {
+				return false;
 			}
 		}
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## v6.0.25
+
+* Harden IDP authn response handling
+
+## v6.0.24
+
+* Build fixes
+
+## v6.0.23
+
+* SAML relay state is rendered unescaped
+
 ## v6.0.22
 
 * Compatability with latest preside and admin only applications
