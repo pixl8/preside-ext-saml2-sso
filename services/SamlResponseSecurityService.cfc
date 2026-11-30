@@ -5,12 +5,12 @@ component {
 
 // CONSTRUCTOR
 	/**
-	 * @cachebox.inject       cachebox
-	 * @sessionStorage.inject sessionStorage
+	 * @usedAssertionDao.inject presidecms:object:saml2_used_assertion
+	 * @sessionStorage.inject   sessionStorage
 	 *
 	 */
-	public any function init( required any cachebox, required any sessionStorage ) {
-		_setAssertionReplayCache( _getOrCreateAssertionReplayCache( arguments.cachebox ) );
+	public any function init( required any usedAssertionDao, required any sessionStorage ) {
+		_setUsedAssertionDao( arguments.usedAssertionDao );
 		_setSessionStorage( arguments.sessionStorage );
 
 		return this;
@@ -50,55 +50,37 @@ component {
 			return false;
 		}
 
-		var cacheKey = _assertionCacheKey( arguments.assertionId );
-		var existing = _getAssertionReplayCache().get( cacheKey );
+		var dao     = _getUsedAssertionDao();
+		var expires = _resolveAssertionExpiry( arguments.notOnOrAfter );
 
-		if ( !IsNull( existing ) ) {
+		dao.deleteData(
+			  filter       = "expires < :now"
+			, filterParams = { now=Now() }
+		);
+
+		if ( dao.dataExists( filter={ assertion_id=arguments.assertionId } ) ) {
 			return false;
 		}
 
-		var ttlMinutes = 20;
-		if ( IsDate( arguments.notOnOrAfter ) ) {
-			ttlMinutes = Max( 1, DateDiff( "n", Now(), arguments.notOnOrAfter ) );
+		try {
+			dao.insertData( {
+				  assertion_id = arguments.assertionId
+				, expires      = expires
+			} );
+		} catch ( any e ) {
+			return false;
 		}
-
-		_getAssertionReplayCache().set( cacheKey, true, ttlMinutes );
 
 		return true;
 	}
 
 // PRIVATE HELPERS
-	private any function _getOrCreateAssertionReplayCache( required any cachebox ) {
-		var cacheName = _getAssertionReplayCacheName();
-
-		if ( arguments.cachebox.cacheExists( cacheName ) ) {
-			return arguments.cachebox.getCache( cacheName );
+	private date function _resolveAssertionExpiry( required any notOnOrAfter ) {
+		if ( IsDate( arguments.notOnOrAfter ) ) {
+			return arguments.notOnOrAfter;
 		}
 
-		lock name="saml2.assertionReplayCache.setup" type="exclusive" timeout=10 {
-			if ( arguments.cachebox.cacheExists( cacheName ) ) {
-				return arguments.cachebox.getCache( cacheName );
-			}
-
-			var cache = new preside.system.coldboxModifications.cachebox.CacheProvider();
-			cache.setName( cacheName );
-			cache.setConfiguration( {
-				  objectDefaultTimeout           = 20
-				, objectDefaultLastAccessTimeout = 0
-				, useLastAccessTimeouts          = false
-				, reapFrequency                  = 5
-				, freeMemoryPercentageThreshold  = 0
-				, evictionPolicy                 = "LFU"
-				, evictCount                     = 200
-				, maxObjects                     = 5000
-				, objectStore                    = "ConcurrentStore"
-				, resetTimeoutOnAccess           = false
-			} );
-
-			arguments.cachebox.addCache( cache );
-		}
-
-		return arguments.cachebox.getCache( cacheName );
+		return DateAdd( "n", 20, Now() );
 	}
 
 	private struct function _getPendingRequestStorage() {
@@ -130,20 +112,12 @@ component {
 		return "_saml2PendingAuthnRequests";
 	}
 
-	private string function _getAssertionReplayCacheName() {
-		return "samlAssertionReplayCache";
-	}
-
-	private string function _assertionCacheKey( required string assertionId ) {
-		return "saml2.assertion." & arguments.assertionId;
-	}
-
 // GETTERS AND SETTERS
-	private any function _getAssertionReplayCache() {
-		return _assertionReplayCache;
+	private any function _getUsedAssertionDao() {
+		return _usedAssertionDao;
 	}
-	private void function _setAssertionReplayCache( required any assertionReplayCache ) {
-		_assertionReplayCache = arguments.assertionReplayCache;
+	private void function _setUsedAssertionDao( required any usedAssertionDao ) {
+		_usedAssertionDao = arguments.usedAssertionDao;
 	}
 
 	private any function _getSessionStorage() {
