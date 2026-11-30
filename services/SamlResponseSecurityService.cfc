@@ -5,12 +5,12 @@ component {
 
 // CONSTRUCTOR
 	/**
-	 * @assertionReplayCache.inject cachebox:samlAssertionReplayCache
-	 * @sessionStorage.inject       sessionStorage
+	 * @cachebox.inject       cachebox
+	 * @sessionStorage.inject sessionStorage
 	 *
 	 */
-	public any function init( required any assertionReplayCache, required any sessionStorage ) {
-		_setAssertionReplayCache( arguments.assertionReplayCache );
+	public any function init( required any cachebox, required any sessionStorage ) {
+		_setAssertionReplayCache( _getOrCreateAssertionReplayCache( arguments.cachebox ) );
 		_setSessionStorage( arguments.sessionStorage );
 
 		return this;
@@ -68,6 +68,39 @@ component {
 	}
 
 // PRIVATE HELPERS
+	private any function _getOrCreateAssertionReplayCache( required any cachebox ) {
+		var cacheName = _getAssertionReplayCacheName();
+
+		if ( arguments.cachebox.cacheExists( cacheName ) ) {
+			return arguments.cachebox.getCache( cacheName );
+		}
+
+		lock name="saml2.assertionReplayCache.setup" type="exclusive" timeout=10 {
+			if ( arguments.cachebox.cacheExists( cacheName ) ) {
+				return arguments.cachebox.getCache( cacheName );
+			}
+
+			var cache = new preside.system.coldboxModifications.cachebox.CacheProvider();
+			cache.setName( cacheName );
+			cache.setConfiguration( {
+				  objectDefaultTimeout           = 20
+				, objectDefaultLastAccessTimeout = 0
+				, useLastAccessTimeouts          = false
+				, reapFrequency                  = 5
+				, freeMemoryPercentageThreshold  = 0
+				, evictionPolicy                 = "LFU"
+				, evictCount                     = 200
+				, maxObjects                     = 5000
+				, objectStore                    = "ConcurrentStore"
+				, resetTimeoutOnAccess           = false
+			} );
+
+			arguments.cachebox.addCache( cache );
+		}
+
+		return arguments.cachebox.getCache( cacheName );
+	}
+
 	private struct function _getPendingRequestStorage() {
 		var storage = _getSessionStorage().getVar( name=_getPendingRequestSessionKey(), default={} );
 
@@ -95,6 +128,10 @@ component {
 
 	private string function _getPendingRequestSessionKey() {
 		return "_saml2PendingAuthnRequests";
+	}
+
+	private string function _getAssertionReplayCacheName() {
+		return "samlAssertionReplayCache";
 	}
 
 	private string function _assertionCacheKey( required string assertionId ) {
