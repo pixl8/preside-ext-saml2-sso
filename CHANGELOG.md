@@ -1,5 +1,9 @@
 # Changelog
 
+## v6.0.27
+
+Do not use cachebox for assertion replay detection
+
 ## v6.0.26
 
 * Fix issues with session storage introduced in 6.0.25
