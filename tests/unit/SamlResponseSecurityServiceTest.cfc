@@ -23,6 +23,18 @@ component extends="testbox.system.BaseSpec" {
 
 				expect( svc.consumeAuthnRequestId( "" ) ).toBeFalse();
 			} );
+
+			it( "should persist pending request ids through sessionStorage", function(){
+				var sessionStorage = _getFakeSessionStorage();
+				var svc            = _getService( sessionStorage=sessionStorage );
+				var requestId      = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
+
+				svc.storeAuthnRequestId( requestId );
+
+				var stored = sessionStorage.getVar( name="_saml2PendingAuthnRequests", default={} );
+				expect( stored ).toBeStruct();
+				expect( stored ).toHaveKey( requestId );
+			} );
 		} );
 
 		describe( "registerAssertion()", function(){
@@ -43,8 +55,11 @@ component extends="testbox.system.BaseSpec" {
 		} );
 	}
 
-	private any function _getService() {
-		return new samlIdProvider.saml.response.SamlResponseSecurityService( cache=_getFakeCache() );
+	private any function _getService( any sessionStorage=_getFakeSessionStorage() ) {
+		return new samlIdProvider.saml.response.SamlResponseSecurityService(
+			  assertionReplayCache = _getFakeCache()
+			, sessionStorage       = arguments.sessionStorage
+		);
 	}
 
 	private any function _getFakeCache() {
@@ -59,6 +74,25 @@ component extends="testbox.system.BaseSpec" {
 			  }
 			, set = function( required string key, required any value, numeric timeout=20 ) {
 				data[ arguments.key ] = arguments.value;
+			  }
+		};
+	}
+
+	private any function _getFakeSessionStorage() {
+		var data = {};
+
+		return {
+			  getVar = function( required string name, any default="" ) {
+				if ( StructKeyExists( data, arguments.name ) ) {
+					return data[ arguments.name ];
+				}
+				return arguments.default;
+			  }
+			, setVar = function( required string name, required any value ) {
+				data[ arguments.name ] = arguments.value;
+			  }
+			, deleteVar = function( required string name ) {
+				return StructDelete( data, arguments.name, true );
 			  }
 		};
 	}
