@@ -57,9 +57,25 @@ component extends="testbox.system.BaseSpec" {
 
 	private any function _getService( any sessionStorage=_getFakeSessionStorage() ) {
 		return new samlIdProvider.SamlResponseSecurityService(
-			  assertionReplayCache = _getFakeCache()
-			, sessionStorage       = arguments.sessionStorage
+			  cachebox       = _getFakeCachebox()
+			, sessionStorage = arguments.sessionStorage
 		);
+	}
+
+	private any function _getFakeCachebox() {
+		var cache = _getFakeCache();
+
+		return {
+			  cacheExists = function( required string name ) {
+				return true;
+			  }
+			, getCache = function( required string name ) {
+				return cache;
+			  }
+			, addCache = function( required any cache ) {
+				return arguments.cache;
+			  }
+		};
 	}
 
 	private any function _getFakeCache() {
