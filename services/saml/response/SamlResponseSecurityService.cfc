@@ -5,11 +5,13 @@ component {
 
 // CONSTRUCTOR
 	/**
-	 * @cache.inject cachebox:template
+	 * @assertionReplayCache.inject cachebox:samlAssertionReplayCache
+	 * @sessionStorage.inject       sessionStorage
 	 *
 	 */
-	public any function init( required any cache ) {
-		_setCache( arguments.cache );
+	public any function init( required any assertionReplayCache, required any sessionStorage ) {
+		_setAssertionReplayCache( arguments.assertionReplayCache );
+		_setSessionStorage( arguments.sessionStorage );
 
 		return this;
 	}
@@ -20,9 +22,10 @@ component {
 			return;
 		}
 
-		lock name="saml2.pendingAuthnRequests" type="exclusive" timeout=5 {
+		lock name="saml2.pendingAuthnRequest.#arguments.requestId#" type="exclusive" timeout=5 {
 			var storage = _getPendingRequestStorage();
 			storage[ arguments.requestId ] = DateAdd( "n", arguments.ttlMinutes, Now() );
+			_savePendingRequestStorage( storage );
 		}
 	}
 
@@ -31,11 +34,12 @@ component {
 			return false;
 		}
 
-		lock name="saml2.pendingAuthnRequests" type="exclusive" timeout=5 {
+		lock name="saml2.pendingAuthnRequest.#arguments.requestId#" type="exclusive" timeout=5 {
 			var storage = _getPendingRequestStorage();
 			var expires = storage[ arguments.requestId ] ?: "";
 
 			StructDelete( storage, arguments.requestId );
+			_savePendingRequestStorage( storage );
 
 			return IsDate( expires ) && expires >= Now();
 		}
@@ -47,7 +51,7 @@ component {
 		}
 
 		var cacheKey = _assertionCacheKey( arguments.assertionId );
-		var existing = _getCache().get( cacheKey );
+		var existing = _getAssertionReplayCache().get( cacheKey );
 
 		if ( !IsNull( existing ) ) {
 			return false;
@@ -58,17 +62,26 @@ component {
 			ttlMinutes = Max( 1, DateDiff( "n", Now(), arguments.notOnOrAfter ) );
 		}
 
-		_getCache().set( cacheKey, true, ttlMinutes );
+		_getAssertionReplayCache().set( cacheKey, true, ttlMinutes );
 
 		return true;
 	}
 
 // PRIVATE HELPERS
 	private struct function _getPendingRequestStorage() {
-		session._saml2PendingAuthnRequests = session._saml2PendingAuthnRequests ?: {};
-		_pruneExpiredPendingRequests( session._saml2PendingAuthnRequests );
+		var storage = _getSessionStorage().getVar( name=_getPendingRequestSessionKey(), default={} );
 
-		return session._saml2PendingAuthnRequests;
+		if ( !IsStruct( storage ) ) {
+			storage = {};
+		}
+
+		_pruneExpiredPendingRequests( storage );
+
+		return storage;
+	}
+
+	private void function _savePendingRequestStorage( required struct storage ) {
+		_getSessionStorage().setVar( name=_getPendingRequestSessionKey(), value=arguments.storage );
 	}
 
 	private void function _pruneExpiredPendingRequests( required struct storage ) {
@@ -80,16 +93,27 @@ component {
 		}
 	}
 
+	private string function _getPendingRequestSessionKey() {
+		return "_saml2PendingAuthnRequests";
+	}
+
 	private string function _assertionCacheKey( required string assertionId ) {
 		return "saml2.assertion." & arguments.assertionId;
 	}
 
 // GETTERS AND SETTERS
-	private any function _getCache() {
-		return _cache;
+	private any function _getAssertionReplayCache() {
+		return _assertionReplayCache;
 	}
-	private void function _setCache( required any cache ) {
-		_cache = arguments.cache;
+	private void function _setAssertionReplayCache( required any assertionReplayCache ) {
+		_assertionReplayCache = arguments.assertionReplayCache;
+	}
+
+	private any function _getSessionStorage() {
+		return _sessionStorage;
+	}
+	private void function _setSessionStorage( required any sessionStorage ) {
+		_sessionStorage = arguments.sessionStorage;
 	}
 
 }

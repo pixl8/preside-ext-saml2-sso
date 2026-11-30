@@ -1,5 +1,10 @@
 # Changelog
 
+## v6.0.26
+
+* Fix issues with session storage introduced in 6.0.25
+* Use a dedicated cache for assertion replay attack defense
+
 ## v6.0.25
 
 * Harden IDP authn response handling
