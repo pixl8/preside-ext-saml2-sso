@@ -1,5 +1,6 @@
 component {
-	this.name = "SAML Apis test suite";
+	this.name              = "SAML Apis test suite";
+	this.sessionManagement = true;
 
 	this.mappings[ '/tests'                                ] = ExpandPath( "/" );
 	this.mappings[ '/testbox'                              ] = ExpandPath( "/testbox" );
