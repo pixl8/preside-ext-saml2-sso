@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.1.18
+
+Fix bad filter in security service
+
 ## v5.1.17
 
 Do not use cachebox for assertion replay detection
