@@ -5,13 +5,13 @@ component {
 
 // CONSTRUCTOR
 	/**
-	 * @usedAssertionDao.inject presidecms:object:saml2_used_assertion
-	 * @sessionStorage.inject   sessionStorage
+	 * @pendingAuthnRequestDao.inject presidecms:object:saml2_pending_authn_request
+	 * @usedAssertionDao.inject       presidecms:object:saml2_used_assertion
 	 *
 	 */
-	public any function init( required any usedAssertionDao, required any sessionStorage ) {
+	public any function init( required any pendingAuthnRequestDao, required any usedAssertionDao ) {
+		_setPendingAuthnRequestDao( arguments.pendingAuthnRequestDao );
 		_setUsedAssertionDao( arguments.usedAssertionDao );
-		_setSessionStorage( arguments.sessionStorage );
 
 		return this;
 	}
@@ -22,11 +22,15 @@ component {
 			return;
 		}
 
-		lock name="saml2.pendingAuthnRequest.#arguments.requestId#" type="exclusive" timeout=5 {
-			var storage = _getPendingRequestStorage();
-			storage[ arguments.requestId ] = DateAdd( "n", arguments.ttlMinutes, Now() );
-			_savePendingRequestStorage( storage );
-		}
+		var dao = _getPendingAuthnRequestDao();
+
+		_pruneExpiredPendingAuthnRequests();
+
+		dao.deleteData( filter={ request_id=arguments.requestId } );
+		dao.insertData( {
+			  request_id = arguments.requestId
+			, expires    = DateAdd( "n", arguments.ttlMinutes, Now() )
+		} );
 	}
 
 	public boolean function consumeAuthnRequestId( required string requestId ) {
@@ -34,15 +38,14 @@ component {
 			return false;
 		}
 
-		lock name="saml2.pendingAuthnRequest.#arguments.requestId#" type="exclusive" timeout=5 {
-			var storage = _getPendingRequestStorage();
-			var expires = storage[ arguments.requestId ] ?: "";
+		_pruneExpiredPendingAuthnRequests();
 
-			StructDelete( storage, arguments.requestId );
-			_savePendingRequestStorage( storage );
+		var deleted = _getPendingAuthnRequestDao().deleteData(
+			  filter       = "request_id = :request_id and expires >= :expires"
+			, filterParams = { request_id=arguments.requestId, expires=Now() }
+		);
 
-			return IsDate( expires ) && expires >= Now();
-		}
+		return Val( deleted ) > 0;
 	}
 
 	public boolean function registerAssertion( required string assertionId, required any notOnOrAfter ) {
@@ -75,6 +78,13 @@ component {
 	}
 
 // PRIVATE HELPERS
+	private void function _pruneExpiredPendingAuthnRequests() {
+		_getPendingAuthnRequestDao().deleteData(
+			  filter       = "expires < :expires"
+			, filterParams = { expires=Now() }
+		);
+	}
+
 	private date function _resolveAssertionExpiry( required any notOnOrAfter ) {
 		if ( IsDate( arguments.notOnOrAfter ) ) {
 			return arguments.notOnOrAfter;
@@ -83,48 +93,19 @@ component {
 		return DateAdd( "n", 20, Now() );
 	}
 
-	private struct function _getPendingRequestStorage() {
-		var storage = _getSessionStorage().getVar( name=_getPendingRequestSessionKey(), default={} );
-
-		if ( !IsStruct( storage ) ) {
-			storage = {};
-		}
-
-		_pruneExpiredPendingRequests( storage );
-
-		return storage;
-	}
-
-	private void function _savePendingRequestStorage( required struct storage ) {
-		_getSessionStorage().setVar( name=_getPendingRequestSessionKey(), value=arguments.storage );
-	}
-
-	private void function _pruneExpiredPendingRequests( required struct storage ) {
-		for( var requestId in StructKeyArray( arguments.storage ) ) {
-			var expires = arguments.storage[ requestId ] ?: "";
-			if ( !IsDate( expires ) || expires < Now() ) {
-				StructDelete( arguments.storage, requestId );
-			}
-		}
-	}
-
-	private string function _getPendingRequestSessionKey() {
-		return "_saml2PendingAuthnRequests";
-	}
-
 // GETTERS AND SETTERS
+	private any function _getPendingAuthnRequestDao() {
+		return _pendingAuthnRequestDao;
+	}
+	private void function _setPendingAuthnRequestDao( required any pendingAuthnRequestDao ) {
+		_pendingAuthnRequestDao = arguments.pendingAuthnRequestDao;
+	}
+
 	private any function _getUsedAssertionDao() {
 		return _usedAssertionDao;
 	}
 	private void function _setUsedAssertionDao( required any usedAssertionDao ) {
 		_usedAssertionDao = arguments.usedAssertionDao;
-	}
-
-	private any function _getSessionStorage() {
-		return _sessionStorage;
-	}
-	private void function _setSessionStorage( required any sessionStorage ) {
-		_sessionStorage = arguments.sessionStorage;
 	}
 
 }
