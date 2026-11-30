@@ -24,16 +24,27 @@ component extends="testbox.system.BaseSpec" {
 				expect( svc.consumeAuthnRequestId( "" ) ).toBeFalse();
 			} );
 
-			it( "should persist pending request ids through sessionStorage", function(){
-				var sessionStorage = _getFakeSessionStorage();
-				var svc            = _getService( sessionStorage=sessionStorage );
-				var requestId      = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
+			it( "should persist pending request ids through the pending authn request DAO", function(){
+				var pendingDao = _getFakePendingAuthnRequestDao();
+				var svc        = _getService( pendingAuthnRequestDao=pendingDao );
+				var requestId  = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
 
 				svc.storeAuthnRequestId( requestId );
 
-				var stored = sessionStorage.getVar( name="_saml2PendingAuthnRequests", default={} );
-				expect( stored ).toBeStruct();
-				expect( stored ).toHaveKey( requestId );
+				expect( pendingDao.dataExists( filter={ request_id=requestId } ) ).toBeTrue();
+			} );
+
+			it( "should return false for an expired pending request id", function(){
+				var pendingDao = _getFakePendingAuthnRequestDao();
+				var svc        = _getService( pendingAuthnRequestDao=pendingDao );
+				var requestId  = "a" & LCase( CreateUUId() ).reReplace( "[^a-z0-9]", "", "all" );
+
+				pendingDao.insertData( {
+					  request_id = requestId
+					, expires    = DateAdd( "n", -1, Now() )
+				} );
+
+				expect( svc.consumeAuthnRequestId( requestId ) ).toBeFalse();
 			} );
 		} );
 
@@ -70,13 +81,62 @@ component extends="testbox.system.BaseSpec" {
 	}
 
 	private any function _getService(
-		  any sessionStorage   = _getFakeSessionStorage()
-		, any usedAssertionDao = _getFakeUsedAssertionDao()
+		  any pendingAuthnRequestDao = _getFakePendingAuthnRequestDao()
+		, any usedAssertionDao       = _getFakeUsedAssertionDao()
 	) {
 		return new samlIdProvider.saml.response.SamlResponseSecurityService(
-			  usedAssertionDao = arguments.usedAssertionDao
-			, sessionStorage   = arguments.sessionStorage
+			  pendingAuthnRequestDao = arguments.pendingAuthnRequestDao
+			, usedAssertionDao       = arguments.usedAssertionDao
 		);
+	}
+
+	private any function _getFakePendingAuthnRequestDao() {
+		var rows = {};
+
+		return {
+			  deleteData = function( any filter, struct filterParams={} ) {
+				if ( IsStruct( arguments.filter ?: "" ) ) {
+					var requestId = arguments.filter.request_id ?: "";
+					if ( Len( requestId ) && StructKeyExists( rows, requestId ) ) {
+						StructDelete( rows, requestId );
+						return 1;
+					}
+					return 0;
+				}
+
+				var sql = arguments.filter ?: "";
+				if ( FindNoCase( "request_id = :request_id", sql ) ) {
+					var requestId = arguments.filterParams.request_id ?: "";
+					var cutoff    = arguments.filterParams.expires ?: Now();
+					if ( StructKeyExists( rows, requestId ) && rows[ requestId ] >= cutoff ) {
+						StructDelete( rows, requestId );
+						return 1;
+					}
+					return 0;
+				}
+
+				if ( FindNoCase( "expires < :expires", sql ) ) {
+					var cutoff = arguments.filterParams.expires ?: Now();
+					var deleted = 0;
+					for( var requestId in StructKeyArray( rows ) ) {
+						if ( rows[ requestId ] < cutoff ) {
+							StructDelete( rows, requestId );
+							deleted++;
+						}
+					}
+					return deleted;
+				}
+
+				return 0;
+			  }
+			, dataExists = function( required struct filter ) {
+				return StructKeyExists( rows, arguments.filter.request_id ?: "" );
+			  }
+			, insertData = function( required struct data ) {
+				rows[ arguments.data.request_id ] = arguments.data.expires ?: Now();
+				return CreateUUId();
+			  }
+		};
 	}
 
 	private any function _getFakeUsedAssertionDao() {
@@ -92,25 +152,6 @@ component extends="testbox.system.BaseSpec" {
 			, insertData = function( required struct data ) {
 				ids[ arguments.data.assertion_id ] = arguments.data.expires ?: true;
 				return CreateUUId();
-			  }
-		};
-	}
-
-	private any function _getFakeSessionStorage() {
-		var data = {};
-
-		return {
-			  getVar = function( required string name, any default="" ) {
-				if ( StructKeyExists( data, arguments.name ) ) {
-					return data[ arguments.name ];
-				}
-				return arguments.default;
-			  }
-			, setVar = function( required string name, required any value ) {
-				data[ arguments.name ] = arguments.value;
-			  }
-			, deleteVar = function( required string name ) {
-				return StructDelete( data, arguments.name, true );
 			  }
 		};
 	}
